@@ -22,20 +22,57 @@
   const hex = Array.from(bytes, byte => ('0' + byte.toString(16)).slice(-2)).join('');
   return [hex.slice(0,8), hex.slice(8,12), hex.slice(12,16), hex.slice(16,20), hex.slice(20)].join('-');
  }
- function postStory(payload) {
+ function postStory(payload, timeout = 60000) {
   return new Promise((resolve,reject)=>{
     const request = new XMLHttpRequest();
     request.open('POST',endpoint);
-    request.timeout = 60000;
-    request.setRequestHeader('Content-Type','application/json');
+    request.timeout = timeout;
+    // The Worker parses JSON from the body. This media type requires only one cross-origin request.
+    request.setRequestHeader('Content-Type','text/plain;charset=UTF-8');
     request.onload = () => {
-      let result;
-      try {result = JSON.parse(request.responseText);} catch {reject(new Error('network'));return;}
-      resolve({ok:request.status>=200 && request.status<300, result});
+      let result = null;
+      try { result = JSON.parse(request.responseText); } catch { /* A gateway may return HTML. */ }
+      resolve({ok:request.status>=200 && request.status<300, status:request.status, result});
     };
-    request.onerror = request.ontimeout = request.onabort = () => reject(new Error('network'));
+    request.onerror = request.onabort = () => reject(new Error('network'));
+    request.ontimeout = () => reject(new Error('timeout'));
     request.send(JSON.stringify(payload));
   });
+ }
+ function addConnectionCheck(container) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = text('检查投稿连接','Check delivery connection');
+  const note = document.createElement('p');
+  note.setAttribute('role','status');
+  container.append(button,note);
+  button.onclick = async () => {
+    button.disabled = true;
+    note.textContent = text('正在检查连接，仅发送空请求…','Checking the connection with an empty request…');
+    try {
+      // The same endpoint must reject this empty body before it creates a submission.
+      const {status,result} = await postStory({},12000);
+      if (status === 400 && result && result.error === '请确认自愿提交、内容权利和使用范围。') {
+        note.textContent = text('连接正常。此手机已收到投稿后台的应答。','Connected. This browser received a reply from the inbox.');
+      } else {
+        note.textContent = text('服务返回了意外响应，请将此状态告诉作者：','Unexpected service response. Tell the author this status: ') + status;
+      }
+    } catch (error) {
+      note.textContent = error.message === 'timeout'
+        ? text('连接超时。这次检查没有收到投稿后台的应答。','Timed out waiting for the inbox.')
+        : text('连接失败。此浏览器在当前网络上无法读取投稿后台的应答。','This browser could not read the inbox response on this network.');
+    } finally { button.disabled = false; }
+  };
+  return button;
+ }
+ function showDeliveryProblem(code, reason) {
+  const status = dialog.querySelector('#submit-status');
+  const detail = reason === 'timeout' ? text('等待时间已到。','The request timed out. ') : '';
+  showStatus(detail + text('未收到回执。请保留此页，原样重试会沿用同一编号。','No receipt yet. Keep this tab open and retry without editing to reuse the same code.'));
+  const reference = document.createElement('p');
+  reference.textContent = text('待核对编号（送达情况未知）：','Reference for checking delivery (unconfirmed): ') + code;
+  status.append(reference);
+  addConnectionCheck(status);
  }
  function showStatus(message) {
   const status = dialog.querySelector('#submit-status');
@@ -81,9 +118,16 @@
    }
    dialog.querySelector('#send-story').hidden=true;dialog.querySelector('#cancel-submit').textContent=text('完成','Done');
   }catch(error){
-    showStatus(started ? text('未收到回执。请保留此页，检查网络后再点「确认投稿」。原样重试会沿用同一投稿编号。','No receipt yet. Keep this page open, check the connection and retry without changing the story to reuse its submission code.') :
-      text('这次未能开始发送。请先复制正文备份，再用手机系统浏览器打开网站重试。','Sending could not start. Copy your story first, then reopen the site in your system browser.'));
+    if (started) showDeliveryProblem(current.submissionId,error.message);
+    else showStatus(text('这次未能开始发送。请先复制正文备份，再用手机系统浏览器打开网站重试。','Sending could not start. Copy your story first, then reopen the site in your system browser.'));
   }
   finally{sending=false;dialog.querySelectorAll('button').forEach(b=>b.disabled=false);}
+ }
+ if (new URLSearchParams(location.search).get('check') === 'delivery') {
+  dialog.innerHTML = `<h2>${text('手机投稿连接检查','Delivery connection check')}</h2><p>${text('检查会向私密收件箱发送一个空请求。不会读取正文、照片或创建投稿。','This check sends an empty request. It does not read a story or photos or create a submission.')}</p><div class="delivery-check"></div><button type="button" class="finish-check">${text('返回网站','Return to site')}</button>`;
+  const check = addConnectionCheck(dialog.querySelector('.delivery-check'));
+  dialog.querySelector('.finish-check').onclick = () => dialog.close();
+  dialog.showModal();
+  check.click();
  }
 })();
