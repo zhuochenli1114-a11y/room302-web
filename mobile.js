@@ -8,8 +8,8 @@ document.documentElement.classList.toggle('phone', phoneLayout.matches);
   const key = (kind, action, zh, english) =>
     `<button type="button" class="art-key ${kind}" data-act="${action}"><span>${en(zh,english)}</span></button>`;
   const gameNote = () => en('游戏仅限电脑端游玩','Play the game on a computer');
-  const roomKey = (action, icon, zh, english) =>
-    `<button type="button" data-act="${action}"><i class="room-icon icon-${icon}" aria-hidden="true"></i><span>${en(zh,english)}</span></button>`;
+  const roomEntry = (kind, action, zh, english) =>
+    `<button type="button" class="room-entry entry-${kind}" data-act="${action}"><span>${en(zh,english)}</span></button>`;
   const home = () => `<section class="scene phone-cover">
     <div class="art-board flip-board">
       <img src="assets/mobile-flip.webp" width="941" height="1671" alt="${en('彩色像素翻盖手机','Colourful pixel-art flip phone')}">
@@ -23,13 +23,11 @@ document.documentElement.classList.toggle('phone', phoneLayout.matches);
     <div class="hotel-nav">${back('boot')}<h1>${en('记忆客厅','Memory room')}</h1></div>
     <div class="hotel-handset">
       <div class="handset-cap" aria-hidden="true"><i></i></div>
-      <nav class="hotel-keys" aria-label="${en('旅馆入口','Hotel activities')}">
-        ${roomKey('enter:toy','bear','玩具收藏室','Toy room')}
-        ${roomKey('go:cinema','tv','观看动画','Watch film')}
-        ${roomKey('enter:writer','letter','写一封来信','Write a letter')}
-      </nav>
       <div class="art-board hotel-board">
         <img src="assets/mobile-hotel.webp" width="941" height="1672" alt="${en('贝利维坐在旅馆沙发上，两扇门之间有一台电视','Bellevue on the hotel sofa, with a television between two doors')}">
+        ${roomEntry('left-door','enter:toy','玩具收藏室','Toy room')}
+        ${roomEntry('television','go:cinema','观看动画','Watch film')}
+        ${roomEntry('right-door','enter:writer','写一封来信','Write')}
         ${key('key-a','go:story','项目故事图文册','Storybook')}${key('key-b','drafts','我的草稿','My drafts')}
         ${key('key-c','go:learn','了解与学习','Learn more')}${key('key-d','reading','阅读角','Reading corner')}
       </div>
