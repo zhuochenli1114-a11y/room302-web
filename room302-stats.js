@@ -15,7 +15,7 @@ THIS SOFTWARE.
 (function () {
   if (location.origin !== 'https://zhuochenli1114-a11y.github.io' ||
       window.self !== window.top || navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
-  window.goatcounter = {no_onload:true, no_events:true, endpoint:'https://room302-submissions.newharp36.chatgpt.site/api/count'};
+  window.goatcounter = {no_onload:true, no_events:true, endpoint:'https://room302-submissions.newharp36.chatgpt.site/api/count/v2'};
 // GoatCounter: https://www.goatcounter.com
 // This file is released under the ISC license: https://opensource.org/licenses/ISC
 ;(function() {
@@ -289,17 +289,81 @@ THIS SOFTWARE.
 
 // Use GoatCounter's event URL builder. The private collector only accepts these three labels.
 goatcounter.get_data = ({path}) => ({p:path});
-const sent = new Set();
-function count(metric) {
-  if (sent.has(metric) || !['visit','game','film'].includes(metric)) return;
-  try {
-    if (goatcounter.filter() || navigator.webdriver) return;
-    sent.add(metric);
-    fetch(goatcounter.url({path:metric}), {
-      method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true
-    }).catch(() => {});
-  } catch { /* Analytics must never interrupt writing, playback or gameplay. */ }
+// Each pending event has its own key so tabs can enqueue and acknowledge independently.
+const prefix = 'room302.traffic.v2.';
+const eventPattern = /^\d{4}-\d{2}-\d{2}\.(visit|game|film)\.[0-9a-f]{32}$/;
+const counted = new Set();
+const pending = new Set();
+let flushing = false;
+let timer;
+let retryDelay = 5000;
+function today(time) {
+  return new Date(time + 8 * 3600000).toISOString().slice(0, 10);
 }
+function removeEvent(event) {
+  pending.delete(event);
+  try { localStorage.removeItem(prefix + event); } catch { /* Storage can be unavailable. */ }
+}
+function loadPending() {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(prefix) && eventPattern.test(key.slice(prefix.length))) pending.add(key.slice(prefix.length));
+    }
+  } catch { /* Continue with the events held by this page. */ }
+  const oldest = today(Date.now() - 29 * 86400000);
+  for (const event of pending) if (event.slice(0, 10) < oldest) removeEvent(event);
+}
+function optedOut() {
+  if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl || navigator.webdriver) return true;
+  try { return localStorage.getItem('skipgc') === 't'; } catch { return false; }
+}
+async function flush() {
+  if (flushing || optedOut()) return;
+  loadPending();
+  if (!pending.size) return;
+  flushing = true;
+  clearTimeout(timer);
+  try {
+    for (const event of pending) {
+      const [date, metric, id] = event.split('.');
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const url = goatcounter.url({path:metric}) + '&day=' + date + '&id=' + id;
+        const response = await fetch(url, {method:'POST', credentials:'omit', referrerPolicy:'no-referrer',
+          keepalive:true, signal:controller.signal});
+        if (response.status === 422) {
+          // A date outside the reporting window cannot be credited. Continue with newer events.
+          removeEvent(event);
+          continue;
+        }
+        if (response.status !== 204) break;
+        removeEvent(event);
+        retryDelay = 5000;
+      } finally { clearTimeout(timeout); }
+    }
+  } catch { /* A missing receipt leaves the event queued for the next attempt. */ }
+  finally {
+    flushing = false;
+    if (pending.size) {
+      timer = setTimeout(flush, retryDelay);
+      retryDelay = Math.min(300000, retryDelay * 2);
+    }
+  }
+}
+function count(metric) {
+  if (counted.has(metric) || optedOut()) return;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const id = Array.from(bytes, byte => byte.toString(16).padStart(2,'0')).join('');
+  const event = today(Date.now()) + '.' + metric + '.' + id;
+  counted.add(metric);
+  pending.add(event);
+  try { localStorage.setItem(prefix + event, '1'); } catch { /* Keep an in-memory copy. */ }
+  flush();
+}
+window.addEventListener('online', flush);
+window.addEventListener('pageshow', flush);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') flush(); });
 function visitWhenVisible() {
   if (document.visibilityState !== 'visible') return;
   count('visit');
