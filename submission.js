@@ -1,15 +1,55 @@
 (()=>{
  const endpoint='https://room302-submissions.newharp36.chatgpt.site/api/submit';
  const style=document.createElement('style');style.textContent=`#submission-dialog{width:min(580px,94vw);max-height:90vh;overflow:auto;border:3px solid #302430;border-radius:18px;padding:26px;background:#fff9ed;color:#302430;font:16px/1.65 system-ui}#submission-dialog::backdrop{background:#302430aa}#submission-dialog label{display:block;margin:16px 0}#submission-dialog select,#submission-dialog textarea{width:100%;font:inherit;padding:9px;border:1px solid #806379;border-radius:8px}#submission-dialog button{font:inherit;padding:9px 16px;border:2px solid #302430;border-radius:9px;background:#acd9ef;margin:8px 8px 0 0}#submission-dialog h2{margin-top:0}#submission-dialog input{width:18px;height:18px}#submission-dialog input[aria-invalid=true]{outline:2px solid #99455b;outline-offset:2px}#submission-dialog #submit-status:not(:empty){padding:8px 10px;background:#f9eedb;border-radius:6px}#submission-dialog [role=status]{white-space:pre-wrap;overflow-wrap:anywhere}`;document.head.append(style);
+ style.textContent += `
+   #submission-dialog .submission-choice {position:relative;margin:10px 0;color:#392d39}
+   #submission-dialog .submission-choice label {
+     display:grid;grid-template-columns:24px minmax(0,1fr);gap:12px;align-items:start;
+     min-height:48px;margin:0;padding:12px;border:1px solid #c9b6be;border-radius:9px;cursor:pointer;
+   }
+   #submission-dialog .submission-choice > input[type=checkbox] {
+     appearance:none;-webkit-appearance:none;position:absolute;inset:0;z-index:1;box-sizing:border-box;
+     width:100%;height:100%;margin:0;opacity:0;cursor:pointer;
+   }
+   #submission-dialog .choice-mark {
+     box-sizing:border-box;display:grid;place-items:center;width:24px;height:24px;margin-top:1px;
+     border:2px solid #756372;border-radius:5px;background:white;color:white;
+   }
+   #submission-dialog .submission-choice input:checked + label {background:#f7ebf1;border-color:#88536b}
+   #submission-dialog .submission-choice input:checked + label .choice-mark {background:#79455e;border-color:#79455e}
+   #submission-dialog .submission-choice input:checked + label .choice-mark::after {
+     content:'';width:6px;height:12px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg);
+   }
+   #submission-dialog .submission-choice input[aria-invalid=true] + label {border-color:#a74961}
+   #submission-dialog .submission-choice input:focus-visible + label {outline:2px solid #314e79;outline-offset:2px}
+ `;
  const dialog=document.createElement('dialog');dialog.id='submission-dialog';document.body.append(dialog);
  let sending=false;
  const text=(zh,en)=>lang==='en'?en:zh;
  document.addEventListener('click',e=>{if(!e.target.closest('[data-act="submit-story"]'))return;capture();open();});
+ function choice(id, zh, en) {
+  return `<div class="submission-choice"><input type="checkbox" id="${id}" required><label for="${id}"><span class="choice-mark" aria-hidden="true"></span><span>${text(zh,en)}</span></label></div>`;
+ }
+ function missingChoiceMessage(missing) {
+  if (missing.length === 2) return text('请先勾选上面的两项确认，再点「确认投稿」。','Please tick both confirmations above before submitting.');
+  return missing[0].id === 'submit-consent'
+    ? text('请勾选「我自愿将当前故事和附图发送给项目作者」。','Please confirm that you wish to send this story to the author.')
+    : text('请勾选「我有权分享这些内容」，再确认投稿。','Please confirm that you have the right to share this story.');
+ }
  function open(){
   if(!current)return;
-  dialog.innerHTML=`<h2>${text('把这段记忆寄给我','Send your memory')}</h2><p>${text('只有项目作者能查看原始投稿。提交不会自动公开，也不会发送邮件。保存草稿与正式投稿是两回事。','Only the project author can read your original submission. It will not be published automatically or sent by email. Saving a draft is separate from submitting it.')}</p><p>${text('请隐去真实姓名、地址和他人的私密身份；不要提交未经允许的他人照片。','Remove real names, addresses and other people’s private identities. Do not send other people’s photos without permission.')}</p><form id="submission-form" novalidate><label>${text('使用范围','Permission')}<select id="submit-permission"><option value="reference-only">${text('仅供作者内部参考','For the author’s private reference only')}</option><option value="anonymous-adaptation">${text('允许去标识改编与项目展示','Allow de-identified adaptation and project presentation')}</option></select></label><label>${text('不希望出现的内容（选填）','Boundaries (optional)')}<textarea id="submit-boundaries" maxlength="3000" rows="3"></textarea></label><label><input type="checkbox" id="submit-consent" required> ${text('我自愿将当前故事和附图发送给项目作者保存与阅读。','I voluntarily send this story and its images to the project author to store and read.')}</label><label><input type="checkbox" id="submit-rights" required> ${text('我有权分享这些内容，并已保护故事中其他人的隐私。','I have the right to share this material and have protected other people’s privacy.')}</label><p id="submit-status" tabindex="-1" role="status" aria-live="polite"></p><button type="submit" id="send-story">${text('确认投稿','Submit')}</button><button type="button" id="cancel-submit">${text('继续修改','Keep editing')}</button></form>`;
+  dialog.innerHTML=`<h2>${text('把这段记忆寄给我','Send your memory')}</h2><p>${text('只有项目作者能查看原始投稿。提交不会自动公开，也不会发送邮件。保存草稿与正式投稿是两回事。','Only the project author can read your original submission. It will not be published automatically or sent by email. Saving a draft is separate from submitting it.')}</p><p>${text('请隐去真实姓名、地址和他人的私密身份；不要提交未经允许的他人照片。','Remove real names, addresses and other people’s private identities. Do not send other people’s photos without permission.')}</p><form id="submission-form" novalidate><label>${text('使用范围','Permission')}<select id="submit-permission"><option value="reference-only">${text('仅供作者内部参考','For the author’s private reference only')}</option><option value="anonymous-adaptation">${text('允许去标识改编与项目展示','Allow de-identified adaptation and project presentation')}</option></select></label><label>${text('不希望出现的内容（选填）','Boundaries (optional)')}<textarea id="submit-boundaries" maxlength="3000" rows="3"></textarea></label>${choice('submit-consent','我自愿将当前故事和附图发送给项目作者保存与阅读。','I voluntarily send this story and its images to the project author to store and read.')}${choice('submit-rights','我有权分享这些内容，并已保护故事中其他人的隐私。','I have the right to share this material and have protected other people’s privacy.')}<p id="submit-status" tabindex="-1" role="status" aria-live="polite"></p><button type="submit" id="send-story">${text('确认投稿','Submit')}</button><button type="button" id="cancel-submit">${text('继续修改','Keep editing')}</button></form>`;
   dialog.querySelector('form').onchange=event=>{
-    if(event.target.type==='checkbox' && event.target.checked) event.target.removeAttribute('aria-invalid');
+    if(event.target.type!=='checkbox')return;
+    const form=event.currentTarget;
+    if(!form.hasAttribute('data-check-choices')) return;
+    const missing=Array.from(form.querySelectorAll('input[required]')).filter(input=>!input.checked);
+    for(const input of form.querySelectorAll('input[required]')) {
+      if(input.checked) input.removeAttribute('aria-invalid');
+      else input.setAttribute('aria-invalid','true');
+    }
+    form.querySelector('#submit-status').textContent=missing.length ? missingChoiceMessage(missing) : '';
+    if(!missing.length) form.removeAttribute('data-check-choices');
   };
   dialog.querySelector('#cancel-submit').onclick=()=>dialog.close();dialog.querySelector('form').onsubmit=send;dialog.showModal();
  }
@@ -84,10 +124,8 @@
   const missing = Array.from(dialog.querySelectorAll('input[required]')).filter(input => !input.checked);
   if (missing.length) {
     for(const input of missing) input.setAttribute('aria-invalid','true');
-    const consentMissing = missing[0].id === 'submit-consent';
-    showStatus(missing.length===2 ? text('请先勾选上面的两项确认，再点「确认投稿」。','Please tick both confirmations above before submitting.') :
-      consentMissing ? text('请勾选「我自愿将当前故事和附图发送给项目作者」。','Please confirm that you wish to send this story to the author.') :
-      text('请勾选「我有权分享这些内容」，再确认投稿。','Please confirm that you have the right to share this story.'));
+    dialog.querySelector('form').setAttribute('data-check-choices','');
+    showStatus(missingChoiceMessage(missing));
     return;
   }
   const status=dialog.querySelector('#submit-status');
