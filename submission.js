@@ -108,7 +108,7 @@
  function showDeliveryProblem(code, reason) {
   const status = dialog.querySelector('#submit-status');
   const detail = reason === 'timeout' ? text('等待时间已到。','The request timed out. ') : '';
-  showStatus(detail + text('未收到回执。请保留此页，原样重试会沿用同一编号。','No receipt yet. Keep this tab open and retry without editing to reuse the same code.'));
+  showStatus(detail + text('未收到回执。请保留此页，可以尝试切换网络或开启 VPN（科学上网）🚀，再点「确认投稿」。内容不变会沿用同一投稿编号。','No receipt yet. Keep this page open. Try switching networks or turning on a VPN 🚀, then tap Submit again. If the submission is unchanged, it will use the same reference code.'));
   const reference = document.createElement('p');
   reference.textContent = text('待核对编号（送达情况未知）：','Reference for checking delivery (unconfirmed): ') + code;
   status.append(reference);
