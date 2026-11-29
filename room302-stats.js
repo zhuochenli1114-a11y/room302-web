@@ -351,12 +351,30 @@ async function flush() {
     }
   }
 }
+// Send only the public page path and the two explicitly supported interactions.
+function countInUmami(metric) {
+  const payload = {
+    website: '79cb8af1-06dd-49f9-af9c-579e45d8d6d2',
+    hostname: location.hostname,
+    url: location.pathname,
+    language: navigator.language,
+    screen: window.screen.width + 'x' + window.screen.height
+  };
+  if (metric === 'film') payload.name = '播放动画';
+  if (metric === 'game') payload.name = '进入游戏';
+  fetch('https://gateway.umami.is/api/send', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
+    body: JSON.stringify({type:'event', payload})
+  }).catch(() => {});
+}
 function count(metric) {
   if (counted.has(metric) || optedOut()) return;
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const id = Array.from(bytes, byte => byte.toString(16).padStart(2,'0')).join('');
   const event = today(Date.now()) + '.' + metric + '.' + id;
   counted.add(metric);
+  countInUmami(metric);
   pending.add(event);
   try { localStorage.setItem(prefix + event, '1'); } catch { /* Keep an in-memory copy. */ }
   flush();
