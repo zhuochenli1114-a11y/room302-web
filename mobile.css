@@ -105,7 +105,7 @@ html.phone {
   background: #966016; box-shadow: 0 1px #edac42;
 }
 .phone .entry-television span {
-  top: 4%; left: 0; right: 0; color: #42251c; text-shadow: 0 1px #e6aa7d;
+  top: calc(16% - .6em); left: 0; right: 0; color: #42251c; text-shadow: 0 1px #e6aa7d;
 }
 .phone .room-entry:focus-visible { outline: 2px dashed #fff1b9; outline-offset: -3px; }
 .phone .room-entry:active span { color: #2e1d15; transform: translateY(1px); }
